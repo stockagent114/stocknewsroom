@@ -1,0 +1,422 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SessionWire — 글로벌 증시 AI 뉴스룸</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script crossorigin src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script crossorigin src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <style>
+    .tabular-nums { font-variant-numeric: tabular-nums; }
+    .font-serif-ed { font-family: Georgia, "Times New Roman", serif; }
+    .font-mono-term { font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace; }
+  </style>
+</head>
+<body class="bg-[#0B0F17] text-[#E6EDF3]">
+  <div id="root"></div>
+
+  <script type="text/babel">
+    const { useState, useEffect, useMemo } = React;
+
+    const BRANDS = [
+      { id: "sessionwire", name: "SessionWire", ko: "세션와이어", en: "SessionWire" },
+      { id: "marketledger", name: "MarketLedger AI", ko: "마켓레저 AI", en: "MarketLedger AI" },
+      { id: "equitiesdispatch", name: "EquitiesDispatch", ko: "에퀴티즈 디스패치", en: "EquitiesDispatch" },
+    ];
+
+    const REGIONS = ["ALL", "US", "KR", "CN", "JP", "TW", "EU"];
+
+    const DEFAULT_MARKETS = [
+      { id: "kr-fut", region: "KR", code: "KOSPI 야간선물", subKo: "장외 참고 · 15분 지연", subEn: "Off-hours · 15m delay", price: "364.85", chg: "+0.86%", bars: [34, 42, 40, 51, 56, 54, 68, 76, 72, 82, 79, 88], series: { "1D": [34,42,40,51,56,54,68,76,72,82,79,88], "5D": [28,36,44,49,53,61,59,67,73,78,84,89], "1M": [20,30,38,35,45,52,58,64,62,74,81,92] }, noteKo: "외국인 선물 수급 유입과 반발 매수세가 겹치며 야간선물 상단이 열렸습니다.", noteEn: "Futures inflows and dip-buying lifted after-hours contracts." },
+      { id: "us-spy", region: "US", code: "SPY", subKo: "S&P 500 ETF", subEn: "S&P 500 ETF", price: "$594.80", chg: "+0.92%", bars: [45, 48, 46, 54, 58, 62, 60, 67, 71, 70, 77, 81], series: { "1D": [45,48,46,54,58,62,60,67,71,70,77,81], "5D": [38,41,47,50,55,58,63,65,69,74,79,84], "1M": [30,35,42,48,46,54,61,66,72,77,83,88] }, noteKo: "대형 기술주 중심 방어적 매수세와 연말 리밸런싱이 지수를 지지했습니다.", noteEn: "Mega-cap support and year-end rebalancing underpinned equities." },
+      { id: "us-qqq", region: "US", code: "QQQ", subKo: "Nasdaq 100 ETF", subEn: "Nasdaq 100 ETF", price: "$518.45", chg: "+1.54%", bars: [36, 44, 49, 47, 56, 63, 69, 66, 75, 82, 86, 94], series: { "1D": [36,44,49,47,56,63,69,66,75,82,86,94], "5D": [32,39,46,53,58,64,70,76,81,85,90,95], "1M": [25,33,41,49,55,60,68,74,80,86,91,97] }, noteKo: "AI 인프라·소프트웨어 반등이 나스닥 100 상대강도를 끌어올렸습니다.", noteEn: "AI infrastructure and software rebounds boosted QQQ relative strength." },
+      { id: "us-dia", region: "US", code: "DIA", subKo: "Dow Jones ETF", subEn: "Dow Jones ETF", price: "$436.12", chg: "+0.38%", bars: [52, 50, 54, 53, 56, 58, 57, 60, 62, 61, 64, 66], series: { "1D": [52,50,54,53,56,58,57,60,62,61,64,66], "5D": [48,51,50,53,55,57,59,58,61,63,65,67], "1M": [44,47,49,52,54,56,58,60,63,65,67,70] }, noteKo: "산업재·금융주 완만한 상승 속 변동성은 상대적으로 제한됐습니다.", noteEn: "Steady industrials and financials kept volatility contained." },
+      { id: "us-tlt", region: "US", code: "TLT", subKo: "20Y+ Treasury ETF", subEn: "20Y+ Treasury ETF", price: "$91.24", chg: "-0.89%", bars: [84, 80, 82, 76, 73, 70, 72, 66, 63, 61, 58, 55], series: { "1D": [84,80,82,76,73,70,72,66,63,61,58,55], "5D": [88,85,83,80,78,74,71,69,66,63,60,57], "1M": [92,89,86,84,81,77,74,71,68,65,61,58] }, noteKo: "장기물 금리 반등 압력이 이어지며 국채 ETF는 약세 바 흐름을 보였습니다.", noteEn: "Long-end yield pressure weighed on duration ETFs." },
+      { id: "cn-sse", region: "CN", code: "SSE Composite", subKo: "상하이종합지수", subEn: "Shanghai Composite", price: "3,412.60", chg: "+0.84%", bars: [42, 41, 45, 48, 47, 52, 56, 55, 60, 63, 66, 71], series: { "1D": [42,41,45,48,47,52,56,55,60,63,66,71], "5D": [39,42,44,46,50,53,55,58,61,64,67,70], "1M": [35,38,41,44,47,50,54,57,60,63,68,72] }, noteKo: "정책 기대와 국유·배당주 중심 매수세가 지수 하단을 방어했습니다.", noteEn: "Policy expectations and dividend plays supported mainland equities." },
+      { id: "jp-n225", region: "JP", code: "Nikkei 225", subKo: "일본 닛케이 지수", subEn: "Nikkei 225 Index", price: "39,642.10", chg: "+1.07%", bars: [46, 51, 49, 55, 60, 59, 65, 70, 69, 75, 79, 83], series: { "1D": [46,51,49,55,60,59,65,70,69,75,79,83], "5D": [41,46,50,54,58,62,66,70,74,77,81,85], "1M": [35,40,45,49,53,58,62,67,72,76,81,86] }, noteKo: "엔화 약세 완화와 수출·장비주 반등이 도쿄 장세를 견인했습니다.", noteEn: "Equipment makers and exporters led Tokyo gains." },
+      { id: "tw-taiex", region: "TW", code: "TAIEX", subKo: "대만 가권지수", subEn: "Taiwan Weighted", price: "23,285.40", chg: "+1.71%", bars: [35, 42, 47, 53, 59, 64, 71, 69, 78, 84, 89, 96], series: { "1D": [35,42,47,53,59,64,71,69,78,84,89,96], "5D": [31,38,45,51,57,63,69,75,81,87,92,97], "1M": [24,32,40,48,55,62,69,75,82,88,93,98] }, noteKo: "파운드리·AI 서버 공급망 기대감이 6대 권역 중 가장 강한 탄력을 보였습니다.", noteEn: "Foundry and AI server demand fueled the strongest regional bar run." },
+      { id: "eu-stoxx", region: "EU", code: "Euro Stoxx 50", subKo: "유로스톡스 50", subEn: "Euro Stoxx 50", price: "4,918.20", chg: "+0.45%", bars: [49, 48, 51, 52, 51, 54, 56, 55, 58, 60, 61, 64], series: { "1D": [49,48,51,52,51,54,56,55,58,60,61,64], "5D": [46,48,50,52,53,55,56,58,59,61,63,65], "1M": [42,45,47,49,51,53,55,57,59,62,64,66] }, noteKo: "방산·헬스케어 종목이 지수 상승을 이끌며 유럽 장이 마감했습니다.", noteEn: "Defense and healthcare names lifted European blue chips." },
+    ];
+
+    const DEFAULT_WIRE = [
+      { id: "w1", time: "20:55 GMT", region: "US", tag: "SEMIS / POLICY", ko: "AI 반도체 수출통제 논의 속 S&P 500·나스닥 변동성 확대, 연말 리밸런싱 주목", en: "S&P 500 and Nasdaq weigh AI chip export-control talk alongside year-end flows", src: "Wire Briefing · 2026.12.22" },
+      { id: "w2", time: "19:40 GMT", region: "KR", tag: "EQUITIES", ko: "KOSPI·야간선물 반발 매수 유입, 외국인 현·선물 수급 전환 여부 핵심", en: "KOSPI after-hours futures firm on dip-buying as desks watch foreign flow shifts", src: "Seoul Desk · 2026.12.22" },
+      { id: "w3", time: "18:15 GMT", region: "TW", tag: "SUPPLY CHAIN", ko: "대만 가권(TAIEX) +1.71% 강세, 첨단 패키징·서버 출하 전망이 상단 견인", en: "TAIEX gains +1.71% as advanced packaging and AI server orders stay resilient", src: "Taipei Wire · 2026.12.22" },
+      { id: "w4", time: "17:05 GMT", region: "CN", tag: "MACRO", ko: "상하이종합 3,412pt대 마감, 정책 부양 기대와 배당주 선호가 맞물려", en: "SSE Composite holds 3,412 area on policy expectations and dividend demand", src: "Shanghai Desk · 2026.12.22" },
+      { id: "w5", time: "15:50 GMT", region: "JP", tag: "RATES / FX", ko: "닛케이 225 +1.07%, 반도체 장비주 반등과 통화 변동성 소화", en: "Nikkei 225 advances +1.07% on chip-equipment rebound and FX digestion", src: "Tokyo Desk · 2026.12.22" },
+      { id: "w6", time: "14:20 GMT", region: "EU", tag: "EUROPE", ko: "유로스톡스 50 +0.45%, 방산·헬스케어 중심 완만한 강세 마감", en: "Euro Stoxx 50 edges +0.45% higher led by defense and healthcare", src: "London/EU Desk · 2026.12.22" },
+    ];
+
+    const CALENDAR = [
+      { time: "22 Dec · 13:30 GMT", region: "US", impact: "HIGH", ko: "미국 3분기 GDP 확정치 및 개인소비지출(PCE) 점검", en: "US Q3 Final GDP & PCE Check" },
+      { time: "23 Dec · 00:00 GMT", region: "KR", impact: "MED", ko: "한국 수출입·반도체 조업일수 코멘터리", en: "Korea Trade & Chip Run-Rate Note" },
+      { time: "23 Dec · 01:30 GMT", region: "CN", impact: "MED", ko: "중국 LPR 동결 이후 유동성 운용 코멘트", en: "China Liquidity & Credit Note" },
+      { time: "23 Dec · 05:00 GMT", region: "JP", impact: "HIGH", ko: "일본은행(BOJ) 정책 의사록 요약 공개", en: "BOJ Minutes Summary" },
+    ];
+
+    const FEAR_GREED = [
+      { region: "US", score: 58, ko: "탐욕 초기", en: "Greed" },
+      { region: "KR", score: 44, ko: "중립 경계", en: "Neutral" },
+      { region: "CN", score: 49, ko: "중립", en: "Neutral" },
+      { region: "JP", score: 61, ko: "탐욕", en: "Greed" },
+      { region: "TW", score: 67, ko: "탐욕 우위", en: "Greed" },
+      { region: "EU", score: 53, ko: "중립", en: "Neutral" },
+    ];
+
+    function BarSparkline({ bars, positive, night, preset }) {
+      const max = Math.max(...bars);
+      return (
+        <div className="h-11 flex items-end gap-[3px] pt-2">
+          {bars.map((v, idx) => {
+            const pct = Math.max(16, Math.round((v / max) * 100));
+            const isLast = idx === bars.length - 1;
+            const barClass = positive
+              ? (preset === "terminal"
+                  ? (night ? "bg-emerald-400" : "bg-emerald-700")
+                  : (night ? "bg-sky-400" : "bg-[#1B365D]"))
+              : (preset === "terminal"
+                  ? (night ? "bg-rose-400" : "bg-rose-700")
+                  : (night ? "bg-rose-400" : "bg-[#7A1C24]"));
+            return (
+              <div
+                key={idx}
+                className={`flex-1 ${barClass} ${isLast ? "opacity-100" : "opacity-60"} transition-all`}
+                style={{ height: `${pct}%` }}
+              />
+            );
+          })}
+        </div>
+      );
+    }
+
+    function ExpandedBarChart({ market, tf, night, preset, lang }) {
+      const [hoverIdx, setHoverIdx] = useState(null);
+      const data = market.series?.[tf] || market.bars;
+      const positive = market.chg.startsWith("+");
+      const max = Math.max(...data);
+      const activeIdx = hoverIdx !== null ? hoverIdx : data.length - 1;
+
+      return (
+        <div>
+          <div className="flex items-end gap-2 h-44 pt-4 pb-2 border-b border-current/15">
+            {data.map((val, i) => {
+              const h = Math.max(14, Math.round((val / max) * 100));
+              const active = i === activeIdx;
+              const tone = positive
+                ? (preset === "terminal" ? (night ? "bg-emerald-400" : "bg-emerald-700") : (night ? "bg-sky-400" : "bg-[#1B365D]"))
+                : (preset === "terminal" ? (night ? "bg-rose-400" : "bg-rose-700") : (night ? "bg-rose-400" : "bg-[#7A1C24]"));
+              return (
+                <button
+                  key={i}
+                  type="button"
+                  onMouseEnter={() => setHoverIdx(i)}
+                  onClick={() => setHoverIdx(i)}
+                  className="flex-1 h-full flex flex-col justify-end items-center group"
+                  title={`Bar #${i + 1}: ${val}`}
+                >
+                  <span className={`text-[10px] tabular-nums mb-1 ${active ? "opacity-100 font-semibold" : "opacity-0 group-hover:opacity-80"}`}>
+                    {val}
+                  </span>
+                  <div
+                    className={`w-full ${tone} ${active ? "opacity-100" : "opacity-55"} transition-all`}
+                    style={{ height: `${h}%` }}
+                  />
+                </button>
+              );
+            })}
+          </div>
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 text-xs opacity-75 tabular-nums">
+            <span>{lang === "KO" ? `기간: ${tf} · 막대 #${activeIdx + 1}` : `Range: ${tf} · Bar #${activeIdx + 1}`}</span>
+            <span>{lang === "KO" ? "AI 교차 노트: " : "AI Note: "}{lang === "KO" ? market.noteKo : market.noteEn}</span>
+          </div>
+        </div>
+      );
+    }
+
+    function App() {
+      const [preset, setPreset] = useState("terminal");
+      const [night, setNight] = useState(true);
+      const [lang, setLang] = useState("KO");
+      const [brandId, setBrandId] = useState("sessionwire");
+      const [region, setRegion] = useState("ALL");
+      const [query, setQuery] = useState("");
+      const [markets, setMarkets] = useState(DEFAULT_MARKETS);
+      const [wire, setWire] = useState(DEFAULT_WIRE);
+      const [selectedId, setSelectedId] = useState(DEFAULT_MARKETS[0].id);
+      const [tf, setTf] = useState("1D");
+      const [dataStatus, setDataStatus] = useState("EMBEDDED (2026-12-22)");
+      const [showJson, setShowJson] = useState(false);
+
+      const loadBriefing = async () => {
+        try {
+          const res = await fetch("./data/briefing.json", { cache: "no-store" });
+          if (!res.ok) throw new Error("not found");
+          const json = await res.json();
+          if (Array.isArray(json.markets) && json.markets.length) setMarkets(json.markets);
+          if (Array.isArray(json.wire) && json.wire.length) setWire(json.wire);
+          setDataStatus(`LIVE JSON (${json.updatedAt || "synced"})`);
+        } catch {
+          setDataStatus("EMBEDDED FALLBACK (2026-12-22)");
+        }
+      };
+
+      useEffect(() => {
+        loadBriefing();
+      }, []);
+
+      const brand = BRANDS.find((b) => b.id === brandId) || BRANDS[0];
+      const selectedMarket = markets.find((m) => m.id === selectedId) || markets[0];
+
+      const visibleMarkets = useMemo(
+        () => (region === "ALL" ? markets : markets.filter((m) => m.region === region)),
+        [markets, region]
+      );
+
+      const visibleWire = useMemo(() => {
+        const q = query.trim().toLowerCase();
+        return wire.filter((item) => {
+          const rOk = region === "ALL" || item.region === region;
+          if (!rOk) return false;
+          if (!q) return true;
+          return `${item.region} ${item.tag} ${item.ko} ${item.en}`.toLowerCase().includes(q);
+        });
+      }, [wire, region, query]);
+
+      const shellClass = night
+        ? (preset === "terminal" ? "bg-[#0B0F17] text-[#E6EDF3]" : "bg-[#0E1117] text-[#EAECEF]")
+        : (preset === "editorial" ? "bg-[#F7F5F0] text-[#16181D]" : "bg-[#FAFAFA] text-[#14171A]");
+
+      const panelClass = night
+        ? (preset === "terminal" ? "bg-[#111827] border-[#243044]" : "bg-[#151A23] border-[#273041]")
+        : (preset === "editorial" ? "bg-white border-[#DDD8CE]" : "bg-white border-[#E5E7EB]");
+
+      const titleFont = preset === "editorial" ? "font-serif-ed" : preset === "terminal" ? "font-mono-term" : "font-sans";
+
+      const sampleJson = JSON.stringify({
+        updatedAt: "2026-12-22T21:00:00Z",
+        regions: ["US", "KR", "CN", "JP", "TW", "EU"],
+        markets: markets.slice(0, 3),
+        wire: wire.slice(0, 3),
+      }, null, 2);
+
+      return (
+        <div className={`min-h-screen ${shellClass} transition-colors`}>
+          <header className={`sticky top-0 z-20 border-b ${panelClass}`}>
+            <div className="max-w-7xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <div className="flex items-center gap-2 flex-wrap">
+                  <span className={`text-lg font-bold tracking-tight ${titleFont}`}>
+                    {lang === "KO" ? brand.ko : brand.en}
+                  </span>
+                  <span className="text-[11px] px-2 py-0.5 border border-current/25 uppercase">
+                    {preset} · {dataStatus}
+                  </span>
+                </div>
+                <p className="text-xs opacity-70 mt-0.5">
+                  {lang === "KO"
+                    ? "2026.12.22 · US · KR · CN · JP · TW · EU 6대 권역 바 차트 & 와이어"
+                    : "2026.12.22 · US · KR · CN · JP · TW · EU 6-Region Bar & Wire"}
+                </p>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                {["terminal", "editorial", "minimal"].map((p) => (
+                  <button
+                    key={p}
+                    onClick={() => setPreset(p)}
+                    className={`px-2.5 py-1.5 border capitalize ${preset === p ? "bg-[#1B365D] text-white border-[#1B365D]" : "border-current/20"}`}
+                  >
+                    {p}
+                  </button>
+                ))}
+                <button
+                  onClick={() => setLang(lang === "KO" ? "EN" : "KO")}
+                  className="px-2.5 py-1.5 border border-current/20"
+                >
+                  {lang === "KO" ? "EN" : "KO"}
+                </button>
+                <button
+                  onClick={() => setNight(!night)}
+                  className="px-2.5 py-1.5 border border-current/20"
+                >
+                  {night ? "Day" : "Night"}
+                </button>
+                <button
+                  onClick={loadBriefing}
+                  className="px-2.5 py-1.5 border border-current/20"
+                >
+                  {lang === "KO" ? "JSON 새로고침" : "Sync JSON"}
+                </button>
+                <button
+                  onClick={() => setShowJson(!showJson)}
+                  className="px-2.5 py-1.5 border border-current/20"
+                >
+                  {showJson ? "Hide JSON" : "Schema"}
+                </button>
+              </div>
+            </div>
+
+            <div className="max-w-7xl mx-auto px-4 pb-3 flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-1">
+                {REGIONS.map((r) => (
+                  <button
+                    key={r}
+                    onClick={() => setRegion(r)}
+                    className={`px-2.5 py-1 text-xs border ${region === r ? "bg-[#7A1C24] text-white border-[#7A1C24]" : "border-current/20"}`}
+                  >
+                    {r}
+                  </button>
+                ))}
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                <select
+                  value={brandId}
+                  onChange={(e) => setBrandId(e.target.value)}
+                  className={`px-2.5 py-1 text-xs border ${panelClass}`}
+                >
+                  {BRANDS.map((b) => (
+                    <option key={b.id} value={b.id}>{b.name}</option>
+                  ))}
+                </select>
+                <input
+                  value={query}
+                  onChange={(e) => setQuery(e.target.value)}
+                  placeholder={lang === "KO" ? "뉴스 검색 (AI, KOSPI, FX...)" : "Filter wire..."}
+                  className={`px-2.5 py-1 text-xs border w-48 ${panelClass}`}
+                />
+              </div>
+            </div>
+          </header>
+
+          <main className="max-w-7xl mx-auto px-4 py-5 space-y-5">
+            {showJson && (
+              <section className={`p-4 border ${panelClass}`}>
+                <div className="text-xs font-semibold mb-2">./data/briefing.json Schema Preview</div>
+                <pre className="text-[11px] overflow-x-auto font-mono-term opacity-85">{sampleJson}</pre>
+              </section>
+            )}
+
+            <section>
+              <div className="flex items-center justify-between mb-2">
+                <h2 className={`text-xs uppercase tracking-wider font-semibold opacity-80 ${titleFont}`}>
+                  01 · {lang === "KO" ? "6대 권역 바 차트 펄스" : "6-Region Bar Pulse"}
+                </h2>
+                <span className="text-[11px] opacity-60">
+                  {lang === "KO" ? "카드를 눌러 확대 바 차트 확인" : "Click card to inspect bars"}
+                </span>
+              </div>
+              <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
+                {visibleMarkets.map((m) => {
+                  const pos = m.chg.startsWith("+");
+                  const active = selectedMarket.id === m.id;
+                  return (
+                    <button
+                      key={m.id}
+                      type="button"
+                      onClick={() => setSelectedId(m.id)}
+                      className={`text-left p-3 border transition ${panelClass} ${active ? "ring-2 ring-[#1B365D]" : ""}`}
+                    >
+                      <div className="flex items-center justify-between text-xs">
+                        <span className="px-1.5 py-0.5 bg-[#1B365D] text-white font-semibold">{m.region}</span>
+                        <span className={`tabular-nums font-semibold ${pos ? "text-emerald-500" : "text-rose-500"}`}>{m.chg}</span>
+                      </div>
+                      <div className="mt-2 font-semibold text-sm truncate">{m.code}</div>
+                      <div className="text-[11px] opacity-65 truncate">{lang === "KO" ? m.subKo : m.subEn}</div>
+                      <div className="mt-1 text-lg font-bold tabular-nums">{m.price}</div>
+                      <BarSparkline bars={m.bars} positive={pos} night={night} preset={preset} />
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              <div className={`lg:col-span-7 p-4 border ${panelClass}`}>
+                <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                  <div>
+                    <span className="text-xs uppercase opacity-65">{selectedMarket.region} · {selectedMarket.code}</span>
+                    <h3 className={`text-xl font-bold tabular-nums ${titleFont}`}>
+                      {selectedMarket.price} <span className={`text-sm ${selectedMarket.chg.startsWith("+") ? "text-emerald-500" : "text-rose-500"}`}>{selectedMarket.chg}</span>
+                    </h3>
+                  </div>
+                  <div className="flex gap-1">
+                    {["1D", "5D", "1M"].map((k) => (
+                      <button
+                        key={k}
+                        onClick={() => setTf(k)}
+                        className={`px-2.5 py-1 text-xs border ${tf === k ? "bg-[#1B365D] text-white border-[#1B365D]" : "border-current/20"}`}
+                      >
+                        {k}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <ExpandedBarChart market={selectedMarket} tf={tf} night={night} preset={preset} lang={lang} />
+              </div>
+
+              <div className={`lg:col-span-5 p-4 border ${panelClass}`}>
+                <h3 className={`text-xs uppercase tracking-wider font-semibold opacity-80 mb-3 ${titleFont}`}>
+                  02 · {lang === "KO" ? "실시간 뉴스 와이어 (2026.12.22)" : "Live Wire (2026.12.22)"}
+                </h3>
+                <div className="space-y-3 max-h-72 overflow-y-auto pr-1">
+                  {visibleWire.map((item) => (
+                    <article key={item.id} className="pb-2.5 border-b border-current/10 last:border-b-0">
+                      <div className="flex items-center justify-between text-[11px] opacity-65 tabular-nums">
+                        <span>{item.region} · {item.tag}</span>
+                        <span>{item.time}</span>
+                      </div>
+                      <p className="text-sm font-medium mt-1 leading-snug">
+                        {lang === "KO" ? item.ko : item.en}
+                      </p>
+                      <div className="text-[11px] opacity-55 mt-0.5">{item.src}</div>
+                    </article>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            <section className="grid grid-cols-1 lg:grid-cols-12 gap-4">
+              <div className={`lg:col-span-7 p-4 border ${panelClass}`}>
+                <h3 className={`text-xs uppercase tracking-wider font-semibold opacity-80 mb-3 ${titleFont}`}>
+                  03 · {lang === "KO" ? "매크로 캘린더 (!Move 스타일)" : "Macro Calendar"}
+                </h3>
+                <div className="divide-y divide-current/10">
+                  {CALENDAR.map((ev, i) => (
+                    <div key={i} className="py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
+                      <div className="flex items-center gap-2">
+                        <span className="px-1.5 py-0.5 border border-current/25 font-semibold">{ev.region}</span>
+                        <span>{lang === "KO" ? ev.ko : ev.en}</span>
+                      </div>
+                      <div className="tabular-nums opacity-70">{ev.time} · {ev.impact}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className={`lg:col-span-5 p-4 border ${panelClass}`}>
+                <h3 className={`text-xs uppercase tracking-wider font-semibold opacity-80 mb-3 ${titleFont}`}>
+                  04 · {lang === "KO" ? "권역별 공포·탐욕 지수" : "Fear & Greed"}
+                </h3>
+                <div className="grid grid-cols-3 gap-2">
+                  {FEAR_GREED.map((fg) => (
+                    <div key={fg.region} className="p-2.5 border border-current/15">
+                      <div className="text-[11px] opacity-65">{fg.region}</div>
+                      <div className="text-xl font-bold tabular-nums mt-0.5">{fg.score}</div>
+                      <div className="text-[11px] opacity-80">{lang === "KO" ? fg.ko : fg.en}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+            </section>
+          </main>
+        </div>
+      );
+    }
+
+    ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+  </script>
+</body>
+</html>
